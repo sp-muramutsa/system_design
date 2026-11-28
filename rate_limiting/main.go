@@ -17,7 +17,8 @@ func main() {
 	fmt.Println("Choose a rate-limiting algorithm:")
 	fmt.Println("1. Fixed window counter")
 	fmt.Println("2. Sliding window log")
-	fmt.Print("Enter 1 or 2: ")
+	fmt.Println("3. Sliding window counter")
+	fmt.Print("Enter 1, 2 or 3: ")
 
 	var limiter requestLimiter
 	var closeLimiter func()
@@ -28,12 +29,20 @@ func main() {
 	}
 	switch choice {
 	case 1:
+		// ~220 req/s
 		counter := newFixedWindowCounter(time.Second, 220)
 		go counter.resetWindowCounter()
 		limiter = counter
 		closeLimiter = func() { close(counter.done) }
 	case 2:
+		// ~ 200 req/s
 		limiter = newSlidingWindowLog(1000, 5*time.Second)
+	case 3: 
+		// ~ 240 req/s
+		counter := newSlidingWindowCounter(time.Second, 240)
+		go counter.resetWindow()
+		limiter = counter
+		closeLimiter = func() { close(counter.done)}
 	default:
 		fmt.Printf("Unknown choice: %d\n", choice)
 		return
@@ -59,7 +68,7 @@ func main() {
 	var requests sync.WaitGroup
 
 	// Simulate Traffic
-	experimentEnd := time.After(time.Minute)
+	experimentEnd := time.After(1 * time.Minute)
 
 	// ~250 req/s average with realistic spikes
 	meanGap := 4 * time.Millisecond
